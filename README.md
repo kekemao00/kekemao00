@@ -91,7 +91,7 @@
 | 🏷️ [**kaoju**](https://github.com/kekemao00/kaoju) | [`phase1b-public-v1`](https://github.com/kekemao00/kaoju/releases/tag/phase1b-public-v1) | 2026-11-11 |
 | 🏷️ [**contact-manager-swing**](https://github.com/kekemao00/contact-manager-swing) | [`v2.4.0`](https://github.com/kekemao00/contact-manager-swing/releases/tag/v2.4.0) | 2026-10-16 |
 
-<sub>近 30 天在 4 个项目里发布了 6 个版本 · 由 GitHub Actions 每 6 小时自动刷新</sub>
+<sub>近 30 天在 3 个项目里发布了 5 个版本 · 由 GitHub Actions 每 6 小时自动刷新</sub>
 <!-- RELEASES:END -->
 
 ## 🛠️ 技术栈
