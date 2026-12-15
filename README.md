@@ -85,13 +85,13 @@
 <!-- RELEASES:START -->
 | 项目 | 最新版本 | 发布日期 |
 | :-- | :-: | :-: |
+| 🏷️ [**ip-tool**](https://github.com/kekemao00/ip-tool) | [`v2.5.0`](https://github.com/kekemao00/ip-tool/releases/tag/v2.5.0) | 2026-12-15 |
 | 🏷️ [**android-bt-logger**](https://github.com/kekemao00/android-bt-logger) | [`v1.12.0`](https://github.com/kekemao00/android-bt-logger/releases/tag/v1.12.0) | 2026-12-14 |
 | 🏷️ [**cinematic-webgl**](https://github.com/kekemao00/cinematic-webgl) | [`v0.1.0`](https://github.com/kekemao00/cinematic-webgl/releases/tag/v0.1.0) | 2026-12-04 |
-| 🏷️ [**ip-tool**](https://github.com/kekemao00/ip-tool) | [`v2.4.0`](https://github.com/kekemao00/ip-tool/releases/tag/v2.4.0) | 2026-11-25 |
 | 🏷️ [**kaoju**](https://github.com/kekemao00/kaoju) | [`phase1b-public-v1`](https://github.com/kekemao00/kaoju/releases/tag/phase1b-public-v1) | 2026-11-11 |
 | 🏷️ [**contact-manager-swing**](https://github.com/kekemao00/contact-manager-swing) | [`v2.4.0`](https://github.com/kekemao00/contact-manager-swing/releases/tag/v2.4.0) | 2026-10-16 |
 
-<sub>近 30 天在 3 个项目里发布了 6 个版本 · 由 GitHub Actions 每 6 小时自动刷新</sub>
+<sub>近 30 天在 3 个项目里发布了 7 个版本 · 由 GitHub Actions 每 6 小时自动刷新</sub>
 <!-- RELEASES:END -->
 
 ## 🛠️ 技术栈
