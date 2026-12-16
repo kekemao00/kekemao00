@@ -1,72 +1,131 @@
-"""Refresh the "latest releases" block in README.md from the owner's public repos."""
+"""用 GitHub 的公开数据更新 README 中的开源近况，不碰手写内容。"""
 
+import html
 import json
 import os
 import re
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import quote
 
 OWNER = os.environ.get("GITHUB_REPOSITORY_OWNER", "kekemao00")
-TOKEN = os.environ.get("GITHUB_TOKEN", "")
-README = "README.md"
-LIMIT = 5
+README = Path(__file__).resolve().parents[2] / "README.md"
 START, END = "<!-- RELEASES:START -->", "<!-- RELEASES:END -->"
-BEIJING = timezone(timedelta(hours=8))
+LOCAL_TIME = timezone(timedelta(hours=8))
 
 
-def get(url):
-    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
-    if TOKEN:
-        req.add_header("Authorization", f"Bearer {TOKEN}")
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.load(resp)
+def fetch_page(url):
+    headers = {"Accept": "application/vnd.github+json"}
+    if token := os.environ.get("GITHUB_TOKEN"):
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as resp:
+                return json.load(resp), 'rel="next"' in resp.headers.get("Link", "")
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if attempt == 2 or (isinstance(exc, urllib.error.HTTPError) and exc.code < 500):
+                raise
+            time.sleep(2**attempt)
 
 
-def main():
-    repos = get(f"https://api.github.com/users/{OWNER}/repos?type=owner&per_page=100")
-    repos = [r for r in repos if not (r["fork"] or r["archived"] or r["private"]) and r["name"] != OWNER]
+def pages(path):
+    """根据 Link 翻页，始终向固定的 GitHub API 主机发送请求。"""
+    page = 1
+    while True:
+        url = f"https://api.github.com/{path}?per_page=100&page={page}"
+        data, more = fetch_page(url)
+        if not isinstance(data, list):
+            raise ValueError(f"{path} 未返回列表")
+        yield from data
+        if not more:
+            return
+        page += 1
 
-    releases = []
-    for repo in repos:
-        for rel in get(f"https://api.github.com/repos/{OWNER}/{repo['name']}/releases?per_page=100"):
-            if rel["draft"] or not rel["published_at"]:
+
+def public_repos():
+    for repo in pages(f"users/{OWNER}/repos"):
+        if repo["private"] or repo["fork"] or repo["archived"] or repo["disabled"]:
+            continue
+        if repo["name"].casefold() != OWNER.casefold():
+            yield repo
+
+
+def timestamp(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def link(label, path):
+    # 标签名可能包含方括号、反引号和括号，不能直接拼进 Markdown。
+    text = re.sub(r"([\\`*_\[\]~|])", r"\\\1", html.escape(label))
+    return f"[{text}](https://github.com/{OWNER}/{quote(path)})"
+
+
+def render(now):
+    since = now - timedelta(days=30)
+    active, latest = [], []
+    published_projects = set()
+    count = 0
+    for repo in public_repos():
+        name = repo["name"]
+        if repo["pushed_at"] and since <= (pushed := timestamp(repo["pushed_at"])) <= now:
+            active.append((pushed, name))
+
+        # 同一项目只展示一个版本，但近 30 天的统计涵盖每次公开发布。
+        releases = []
+        for release in pages(f"repos/{OWNER}/{name}/releases"):
+            if release["draft"] or not release["published_at"]:
                 continue
-            published = datetime.fromisoformat(rel["published_at"].replace("Z", "+00:00"))
-            releases.append((published, repo, rel))
-    releases.sort(key=lambda item: item[0], reverse=True)
+            published = timestamp(release["published_at"])
+            if published > now:
+                continue
+            releases.append((published, release["tag_name"], release["prerelease"]))
+            if published >= since:
+                published_projects.add(name)
+                count += 1
+        if releases:
+            published, tag, preview = max(releases)
+            latest.append((published, name, tag, preview))
 
-    now = datetime.now(timezone.utc)
-    recent = [r for r in releases if now - r[0] <= timedelta(days=30)]
-    # One line per project: a repo that ships several versions in a day
-    # would otherwise crowd everything else out of the list.
-    latest_per_repo, seen = [], set()
-    for item in releases:
-        if item[1]["name"] not in seen:
-            seen.add(item[1]["name"])
-            latest_per_repo.append(item)
+    lines = [
+        f"近 30 天有 **{len(active)}** 个项目更新，"
+        f"**{len(published_projects)}** 个项目发布 **{count}** 个版本。",
+        "",
+    ]
+    shown = set()
+    if latest:
+        lines.extend(["**最近发布**", ""])
+    for published, name, tag, preview in sorted(latest, reverse=True)[:5]:
+        shown.add(name)
+        day = published.astimezone(LOCAL_TIME).strftime("%Y.%m.%d")
+        version = link(tag, f"{name}/releases/tag/{tag}")
+        suffix = "（预发布）" if preview else ""
+        lines.append(f"- {link(name, name)} · {version}{suffix}　`{day}`")
+    if not shown:
+        lines.append("暂时还没有公开发布的版本。")
 
-    lines = ["| 项目 | 最新版本 | 发布日期 |", "| :-- | :-: | :-: |"]
-    for published, repo, rel in latest_per_repo[:LIMIT]:
-        day = published.astimezone(BEIJING).strftime("%Y-%m-%d")
-        lines.append(
-            f"| 🏷️ [**{repo['name']}**]({repo['html_url']}) "
-            f"| [`{rel['tag_name']}`]({rel['html_url']}) | {day} |"
-        )
-    if len(lines) == 2:
-        lines.append("| 暂时还没有发布 | – | – |")
-    summary = (
-        f"<sub>近 30 天在 {len({r[1]['name'] for r in recent})} 个项目里发布了 {len(recent)} 个版本 · "
-        "由 GitHub Actions 每 6 小时自动刷新</sub>"
-    )
-    block = "\n".join([START, *lines, "", summary, END])
+    others = [link(name, name) for _, name in sorted(active, reverse=True) if name not in shown]
+    if others:
+        lines.extend(["", "**其他近期更新**　" + " · ".join(others[:3])])
+    return "\n".join(lines)
 
-    with open(README, encoding="utf-8") as f:
-        text = f.read()
-    new = re.sub(re.escape(START) + r".*?" + re.escape(END), lambda _: block, text, flags=re.S)
-    if new != text:
-        with open(README, "w", encoding="utf-8") as f:
-            f.write(new)
+
+def update(path=README):
+    original = path.read_bytes().decode("utf-8")
+    if (original.count(START) != 1 or original.count(END) != 1
+            or original.index(START) > original.index(END)):
+        raise ValueError("README 中必须有且仅有一对顺序正确的 RELEASES 标记")
+    before, _, rest = original.partition(START)
+    _, _, after = rest.partition(END)
+    block = render(datetime.now(timezone.utc))
+    newline = "\r\n" if "\r\n" in original else "\n"
+    updated = before + newline.join([START, *block.splitlines(), END]) + after
+    if updated != original:
+        path.write_bytes(updated.encode("utf-8"))
 
 
 if __name__ == "__main__":
-    main()
+    update()
