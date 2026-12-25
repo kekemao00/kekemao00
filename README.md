@@ -91,7 +91,7 @@
 | 🏷️ [**cinematic-webgl**](https://github.com/kekemao00/cinematic-webgl) | [`v0.1.0`](https://github.com/kekemao00/cinematic-webgl/releases/tag/v0.1.0) | 2026-12-04 |
 | 🏷️ [**kaoju**](https://github.com/kekemao00/kaoju) | [`phase1b-public-v1`](https://github.com/kekemao00/kaoju/releases/tag/phase1b-public-v1) | 2026-11-11 |
 
-<sub>近 30 天在 4 个项目里发布了 8 个版本 · 由 GitHub Actions 每 6 小时自动刷新</sub>
+<sub>近 30 天在 4 个项目里发布了 7 个版本 · 由 GitHub Actions 每 6 小时自动刷新</sub>
 <!-- RELEASES:END -->
 
 ## 🛠️ 技术栈
